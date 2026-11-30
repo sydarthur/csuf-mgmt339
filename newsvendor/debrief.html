@@ -152,8 +152,11 @@
     ['luck', '5 · Good decision vs. good luck'],
     ['scores', 'Bonus scores (instructor)']
   ];
+  // tabs 5 and scores stay in the code but only show with ?all=1 in the URL
+  const SHOW_ALL = new URLSearchParams(location.search).get('all') === '1';
+  const VISIBLE = () => TABS.filter(([k]) => SHOW_ALL || !['luck', 'scores'].includes(k));
   function nav() {
-    document.getElementById('tabs').innerHTML = TABS.map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-k="${k}">${t}</button>`).join('');
+    document.getElementById('tabs').innerHTML = VISIBLE().map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-k="${k}">${t}</button>`).join('');
     document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { tab = b.dataset.k; render(); });
   }
   function render() {
