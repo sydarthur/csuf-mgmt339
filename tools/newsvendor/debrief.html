@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morning Stand: Class Debrief (MGMT 339)</title>
+<style>
+  :root { --navy:#002E5B; --orange:#C85F00; --teal:#0e7490; --grey:#6b7280; --line:#e5e7eb; --bg:#f5f6f8; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:#1f2430; font-family: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Arial, sans-serif; }
+  header { background:var(--navy); color:#fff; padding:14px 28px; display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
+  header h1 { font-size:1.35rem; margin:0; font-weight:700; }
+  header .sp { flex:1; }
+  header label, header button { font-size:.9rem; }
+  button, .filebtn { background:var(--orange); color:#fff; border:0; border-radius:6px; padding:8px 14px; font-weight:700; cursor:pointer; font-family:inherit; }
+  button.ghost { background:transparent; border:1px solid #ffffff88; }
+  .filebtn input { display:none; }
+  select, input[type=date] { font-family:inherit; font-size:.9rem; padding:5px 6px; border-radius:6px; border:1px solid #ccc; }
+  nav { display:flex; gap:6px; padding:10px 28px 0; flex-wrap:wrap; }
+  nav button { background:#fff; color:var(--navy); border:1px solid var(--line); }
+  nav button.on { background:var(--navy); color:#fff; }
+  main { padding:14px 28px 40px; }
+  .card { background:#fff; border-radius:12px; padding:22px 26px; box-shadow:0 1px 3px #0001; max-width:1180px; margin:0 auto; }
+  h2 { color:var(--navy); margin:0 0 4px; font-size:1.6rem; }
+  .sub { color:var(--grey); margin:0 0 14px; font-size:1.05rem; }
+  .big { font-size:1.25rem; line-height:1.55; }
+  .tiles { display:flex; gap:14px; flex-wrap:wrap; margin:12px 0 4px; }
+  .tile { flex:1; min-width:180px; border:1px solid var(--line); border-radius:10px; padding:12px 16px; }
+  .tile .k { color:var(--grey); font-size:.9rem; } .tile .v { font-size:2rem; font-weight:700; color:var(--navy); }
+  .tile.hi { border-top:5px solid var(--teal); } .tile.lo { border-top:5px solid var(--orange); }
+  svg text { font-family:inherit; }
+  table { border-collapse:collapse; width:100%; font-size:.9rem; }
+  th, td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:center; }
+  th { color:var(--grey); position:sticky; top:0; background:#fff; } td:first-child, th:first-child { text-align:left; }
+  .reveal { display:none; } .reveal.show { display:block; }
+  .note { color:var(--grey); font-size:.9rem; margin-top:10px; }
+  .empty { text-align:center; padding:60px 20px; color:var(--grey); font-size:1.1rem; }
+  .pill { display:inline-block; padding:2px 10px; border-radius:99px; color:#fff; font-weight:700; font-size:.85rem; }
+  .eq { font-size:1.5rem; font-weight:700; color:var(--navy); margin:10px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Morning Stand: Class Debrief</h1>
+  <span class="sp"></span>
+  <button id="sheet">Load from Sheet</button>
+  <span id="status" style="font-size:.85rem;opacity:.85"></span>
+  <label class="filebtn" style="background:transparent;border:1px solid #ffffff88">CSV<input type="file" id="file" accept=".csv,text/csv"></label>
+  <button class="ghost" id="demo">Demo data</button>
+  <label>Date <input type="date" id="date"></label>
+  <label>Section <select id="section"><option value="">All</option></select></label>
+</header>
+<nav id="tabs"></nav>
+<main><div class="card" id="view"><div class="empty">Click <b>Load from Sheet</b> to pull the class results. Click it again any time to refresh as more students finish.<br><span class="note">Backup: download the Sheet's <b>rounds</b> tab as CSV and use the CSV button.</span></div></div></main>
+<script src="game-config.js"></script>
+
+<script>
+(function () {
+  const PRICE = 12, COST = { high_margin: 3, low_margin: 9 }, OPT = { high_margin: 75, low_margin: 25 };
+  const COLOR = { high_margin: '#0e7490', low_margin: '#C85F00' };
+  const NAME = { high_margin: 'High margin ($3 cost)', low_margin: 'Low margin ($9 cost)' };
+  const DEMAND = [38, 96, 52, 73, 80, 47, 39, 51, 67, 30, 29, 39, 60, 45, 27, 94, 75, 83, 65, 15, 73];
+  const BASE = 3, PERF = 2;
+  let ROWS = [], tab = 'orders';
+
+  // expected profit per round of ordering q when demand is uniform 0..100
+  function expProfit(q, c) { let s = 0; for (let d = 0; d <= 100; d++) s += PRICE * Math.min(q, d) - c * q; return s / 101; }
+
+  // ---------------- CSV ----------------
+  function parseCSV(text) {
+    const out = []; let row = [], cur = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === ',') { row.push(cur); cur = ''; }
+      else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cur); out.push(row); row = []; cur = ''; }
+      else cur += ch;
+    }
+    if (cur || row.length) { row.push(cur); out.push(row); }
+    const head = out.shift().map(h => h.trim());
+    return out.filter(r => r.length > 1).map(r => Object.fromEntries(head.map((h, i) => [h, (r[i] || '').trim()])));
+  }
+  function localDate(ts) { const d = new Date(ts); if (isNaN(d)) return ''; return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function load(rows) {
+    ROWS = rows.map(r => ({
+      id: r.student_id, section: r.section, condition: r.condition, attempt: +r.attempt, round: +r.round,
+      order: +r.order_qty, demand: +r.demand, profit: +r.round_profit, ts: r.timestamp, date: localDate(r.timestamp)
+    })).filter(r => r.id && (r.condition in COST));
+    const secs = [...new Set(ROWS.map(r => r.section).filter(Boolean))].sort();
+    const sel = document.getElementById('section'); sel.innerHTML = '<option value="">All</option>' + secs.map(s => `<option>${esc(s)}</option>`).join('');
+    const dates = [...new Set(ROWS.map(r => r.date).filter(Boolean))].sort();
+    document.getElementById('date').value = dates.length ? dates[dates.length - 1] : '';
+    render();
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  // attempt 1, counted rounds, chosen date/section; one record per student
+  function students() {
+    const date = document.getElementById('date').value, sec = document.getElementById('section').value;
+    const by = new Map();
+    for (const r of ROWS) {
+      if (r.attempt !== 1 || r.round < 1) continue;
+      if (date && r.date !== date) continue;
+      if (sec && r.section !== sec) continue;
+      const k = r.id.toLowerCase();
+      if (!by.has(k)) by.set(k, { id: r.id, section: r.section, condition: r.condition, rounds: [] });
+      by.get(k).rounds.push(r);
+    }
+    const list = [...by.values()];
+    for (const s of list) {
+      s.rounds.sort((a, b) => a.round - b.round);
+      const n = s.rounds.length, c = COST[s.condition], o = OPT[s.condition];
+      s.n = n; s.complete = n >= 20;
+      s.meanOrder = s.rounds.reduce((a, r) => a + r.order, 0) / n;
+      s.profit = s.rounds.reduce((a, r) => a + r.profit, 0);
+      s.dev = s.rounds.reduce((a, r) => a + Math.abs(r.order - o), 0) / n;
+      s.expProfit = s.rounds.reduce((a, r) => a + expProfit(r.order, c), 0);
+      s.perf = Math.max(0, PERF * (1 - s.dev / 50));
+      s.total = BASE + s.perf;
+    }
+    return list;
+  }
+  const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN;
+  const money = x => (x < 0 ? '\u2212$' : '$') + fmt(Math.abs(x));
+  const fmt = (x, d = 0) => isNaN(x) ? '–' : x.toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d });
+
+  // ---------------- tiny SVG chart helpers ----------------
+  function svgChart(w, h, xmin, xmax, ymin, ymax, draw, xlab, ylab, noY) {
+    const L = 64, R = 20, T = 18, B = 52;
+    const X = x => L + (x - xmin) / (xmax - xmin) * (w - L - R);
+    const Y = y => h - B - (y - ymin) / (ymax - ymin) * (h - T - B);
+    let g = '';
+    if (!noY) for (let y = ymin; y <= ymax; y += (ymax - ymin) / 5) g += `<line x1="${L}" x2="${w - R}" y1="${Y(y)}" y2="${Y(y)}" stroke="#eef0f3"/><text x="${L - 8}" y="${Y(y) + 5}" text-anchor="end" font-size="14" fill="#6b7280">${Math.round(y)}</text>`;
+    g += `<line x1="${L}" x2="${w - R}" y1="${Y(ymin)}" y2="${Y(ymin)}" stroke="#9aa4b2"/>`;
+    g += `<text x="${(L + w - R) / 2}" y="${h - 10}" text-anchor="middle" font-size="15" fill="#6b7280">${xlab}</text>`;
+    g += `<text x="16" y="${(T + h - B) / 2}" text-anchor="middle" font-size="15" fill="#6b7280" transform="rotate(-90 16 ${(T + h - B) / 2})">${ylab}</text>`;
+    g += draw(X, Y, L, R, T, B);
+    return `<svg viewBox="0 0 ${w} ${h}" width="100%" style="max-height:460px">${g}</svg>`;
+  }
+  function hline(X, Y, x0, x1, y, col, dash, label, anchor = 'end') {
+    return `<line x1="${X(x0)}" x2="${X(x1)}" y1="${Y(y)}" y2="${Y(y)}" stroke="${col}" stroke-width="2.5" stroke-dasharray="${dash}"/>` +
+      (label ? `<text x="${anchor === 'end' ? X(x1) - 4 : X(x0) + 4}" y="${Y(y) - 7}" text-anchor="${anchor}" font-size="15" font-weight="700" fill="${col}">${label}</text>` : '');
+  }
+
+  // ---------------- views ----------------
+  const TABS = [
+    ['orders', '1 · What did you order?'],
+    ['why', '2 · Should both groups order the same?'],
+    ['rounds', '3 · Round by round'],
+    ['chase', '4 · Chasing yesterday'],
+    ['luck', '5 · Good decision vs. good luck'],
+    ['scores', 'Bonus scores (instructor)']
+  ];
+  function nav() {
+    document.getElementById('tabs').innerHTML = TABS.map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-k="${k}">${t}</button>`).join('');
+    document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { tab = b.dataset.k; render(); });
+  }
+  function render() {
+    nav();
+    const v = document.getElementById('view');
+    if (!ROWS.length) return;
+    const S = students();
+    if (!S.length) { v.innerHTML = '<div class="empty">No attempt-1 rounds match this date/section. Try another date or "All".</div>'; return; }
+    const grp = { high_margin: S.filter(s => s.condition === 'high_margin'), low_margin: S.filter(s => s.condition === 'low_margin') };
+    v.innerHTML = VIEWS[tab](S, grp);
+    v.querySelectorAll('[data-reveal]').forEach(b => b.onclick = () => { document.getElementById(b.dataset.reveal).classList.add('show'); b.remove(); });
+  }
+
+  const VIEWS = {
+    orders(S, grp) {
+      const strip = svgChart(1100, 330, 0, 100, 0, 2, (X, Y) => {
+        let g = '';
+        [['high_margin', 1.45], ['low_margin', 0.55]].forEach(([c, row]) => {
+          grp[c].forEach((s, i) => { const jit = ((i * 37) % 11 - 5) * 0.03; g += `<circle cx="${X(s.meanOrder)}" cy="${Y(row + jit)}" r="7" fill="${COLOR[c]}" fill-opacity=".55"/>`; });
+          const m = mean(grp[c].map(s => s.meanOrder));
+          if (!isNaN(m)) g += `<line x1="${X(m)}" x2="${X(m)}" y1="${Y(row + .38)}" y2="${Y(row - .38)}" stroke="${COLOR[c]}" stroke-width="4"/><text x="${X(m)}" y="${Y(row + .45)}" text-anchor="middle" font-size="15" font-weight="700" fill="${COLOR[c]}">avg ${fmt(m, 1)}</text>`;
+          g += `<text x="${X(0) + 4}" y="${Y(row - .28)}" font-size="15" fill="${COLOR[c]}" font-weight="700">${NAME[c]}</text>`;
+        });
+        for (let t = 0; t <= 100; t += 25) g += `<text x="${X(t)}" y="${Y(0) + 20}" text-anchor="middle" font-size="13" fill="#6b7280">${t}</text>`;
+        g += `<line x1="${X(50)}" x2="${X(50)}" y1="${Y(1.95)}" y2="${Y(0.05)}" stroke="#9aa4b2" stroke-dasharray="5 5"/><text x="${X(50) + 6}" y="${Y(0.1)}" font-size="13" fill="#6b7280">avg demand = 50</text>`;
+        return g;
+      }, 'Each dot = one student’s average order over 20 rounds (units)', '', true);
+      return `<h2>What did you order?</h2><p class="sub">Surprise: half of you sold an item that cost $3, half an item that cost $9. Same $12 price, same demand.</p>
+        <div class="tiles">
+          <div class="tile hi"><div class="k">${NAME.high_margin}</div><div class="v">${fmt(mean(grp.high_margin.map(s => s.meanOrder)), 1)}</div><div class="k">average order · ${grp.high_margin.length} students</div></div>
+          <div class="tile lo"><div class="k">${NAME.low_margin}</div><div class="v">${fmt(mean(grp.low_margin.map(s => s.meanOrder)), 1)}</div><div class="k">average order · ${grp.low_margin.length} students</div></div>
+        </div>${strip}
+        <p class="big"><b>Ask:</b> Should the two groups have ordered the same amount? Why or why not?</p>`;
+    },
+    why(S, grp) {
+      return `<h2>Should both groups order the same?</h2><p class="sub">Compare what one unit too many costs you with what one unit too few costs you.</p>
+        <table style="font-size:1.15rem;max-width:900px">
+          <tr><th></th><th>One too many (leftover)</th><th>One too few (missed sale)</th><th>Which mistake hurts more?</th></tr>
+          <tr><td><span class="pill" style="background:${COLOR.high_margin}">$3 cost</span></td><td>lose $3</td><td>lose $12 − $3 = $9</td><td><b>Running out</b> → stock more</td></tr>
+          <tr><td><span class="pill" style="background:${COLOR.low_margin}">$9 cost</span></td><td>lose $9</td><td>lose $12 − $9 = $3</td><td><b>Leftovers</b> → stock less</td></tr>
+        </table>
+        <button style="margin-top:18px" data-reveal="r1">Show the rule</button>
+        <div id="r1" class="reveal">
+          <div class="eq">Best order covers this share of demand: &nbsp; cost of running out ÷ (cost of running out + cost of a leftover)</div>
+          <p class="big"><span class="pill" style="background:${COLOR.high_margin}">$3 cost</span> &nbsp; 9 ÷ (9 + 3) = 0.75 → stock <b>75</b>: you run out only 25% of days.<br>
+          <span class="pill" style="background:${COLOR.low_margin}">$9 cost</span> &nbsp; 3 ÷ (3 + 9) = 0.25 → stock <b>25</b>: you run out 75% of days, on purpose.</p>
+          <p class="big">That share is a <b>service level</b>, the same idea as the 95% behind safety stock. Here the costs pick it for you.</p>
+          <div class="tiles">
+            <div class="tile hi"><div class="k">$3 cost: class average vs. best</div><div class="v">${fmt(mean(grp.high_margin.map(s => s.meanOrder)), 0)} vs. 75</div></div>
+            <div class="tile lo"><div class="k">$9 cost: class average vs. best</div><div class="v">${fmt(mean(grp.low_margin.map(s => s.meanOrder)), 0)} vs. 25</div></div>
+          </div>
+          <p class="note">The classic finding: people get pulled toward average demand (50): too low when margins are high, too high when margins are low.</p>
+        </div>`;
+    },
+    rounds(S, grp) {
+      const avg = c => Array.from({ length: 20 }, (_, i) => mean(grp[c].map(s => s.rounds.find(r => r.round === i + 1)).filter(Boolean).map(r => r.order)));
+      const ch = svgChart(1100, 440, 1, 20, 0, 100, (X, Y) => {
+        let g = '';
+        g += `<polyline points="${DEMAND.slice(1).map((d, i) => X(i + 1) + ',' + Y(d)).join(' ')}" fill="none" stroke="#c7ccd4" stroke-width="2"/>`;
+        DEMAND.slice(1).forEach((d, i) => g += `<circle cx="${X(i + 1)}" cy="${Y(d)}" r="3.5" fill="#c7ccd4"/>`);
+        g += hline(X, Y, 1, 20, 75, COLOR.high_margin, '8 6', 'best for $3 cost: 75');
+        g += hline(X, Y, 1, 20, 25, COLOR.low_margin, '8 6', 'best for $9 cost: 25');
+        ['high_margin', 'low_margin'].forEach(c => {
+          const a = avg(c); const pts = a.map((y, i) => isNaN(y) ? null : X(i + 1) + ',' + Y(y)).filter(Boolean);
+          g += `<polyline points="${pts.join(' ')}" fill="none" stroke="${COLOR[c]}" stroke-width="4"/>`;
+          a.forEach((y, i) => { if (!isNaN(y)) g += `<circle cx="${X(i + 1)}" cy="${Y(y)}" r="5" fill="${COLOR[c]}"/>`; });
+        });
+        for (let r = 1; r <= 20; r += 1) g += `<text x="${X(r)}" y="${Y(0) + 20}" text-anchor="middle" font-size="13" fill="#6b7280">${r}</text>`;
+        return g;
+      }, 'Round', 'Units');
+      return `<h2>Round by round</h2><p class="sub">Thick lines: class average order each round. Grey: actual demand that day. Dashed: the best order.</p>${ch}
+        <p class="big"><b>Ask:</b> Did you learn your way toward the dashed line, or stay near the middle?</p>`;
+    },
+    chase(S) {
+      // average change in order after a high-demand day vs a low-demand day
+      const after = { up: [], down: [] };
+      for (const s of S) for (let i = 1; i < s.rounds.length; i++) {
+        const prev = s.rounds[i - 1], cur = s.rounds[i];
+        if (cur.round !== prev.round + 1) continue;
+        const chg = cur.order - prev.order;
+        if (prev.demand > prev.order) after.up.push(chg); else if (prev.demand < prev.order) after.down.push(chg);
+      }
+      const a = mean(after.up), b = mean(after.down);
+      const m = Math.max(10, Math.ceil(Math.max(Math.abs(a || 0), Math.abs(b || 0)) / 5) * 5 + 5);
+      const ch = svgChart(900, 380, 0, 2, -m, m, (X, Y) => {
+        let g = `<line x1="${X(0)}" x2="${X(2)}" y1="${Y(0)}" y2="${Y(0)}" stroke="#1f2430"/>`;
+        [[a, 0.5, 'Yesterday you ran out', '#002E5B'], [b, 1.5, 'Yesterday you had leftovers', '#6b7280']].forEach(([v, x, lab, col]) => {
+          if (isNaN(v)) return;
+          const y0 = Y(0), y1 = Y(v);
+          g += `<rect x="${X(x) - 90}" y="${Math.min(y0, y1)}" width="180" height="${Math.abs(y1 - y0)}" fill="${col}" fill-opacity=".85"/>`;
+          g += `<text x="${X(x)}" y="${v >= 0 ? y1 - 10 : y1 + 24}" text-anchor="middle" font-size="20" font-weight="700" fill="${col}">${v >= 0 ? '+' : ''}${fmt(v, 1)} units</text>`;
+          g += `<text x="${X(x)}" y="${Y(-m) + 22}" text-anchor="middle" font-size="15" fill="#1f2430">${lab}</text>`;
+        });
+        return g;
+      }, '', 'Change in next order');
+      return `<h2>Chasing yesterday</h2><p class="sub">How much did you change your order the day after you ran out, vs. the day after you had leftovers?</p>${ch}
+        <p class="big">Demand each day was random and independent: yesterday tells you nothing about today. Chasing it just adds noise.</p>`;
+    },
+    luck(S, grp) {
+      const D = DEMAND.slice(1);
+      const real = (q, c) => D.reduce((a, d) => a + PRICE * Math.min(q, d) - c * q, 0);
+      const row = (q, c) => `<tr><td>Always order ${q}</td><td>${money(real(q, c))}</td><td>${money(expProfit(q, c) * 20)}</td></tr>`;
+      return `<h2>Good decision vs. good luck</h2><p class="sub">This semester's 20 days ran busy: demand averaged 57, not 50.</p>
+        <div style="display:flex;gap:28px;flex-wrap:wrap">
+          <div style="flex:1;min-width:320px"><h3 style="color:${COLOR.high_margin}">$3 cost</h3>
+            <table><tr><th>Strategy</th><th>Our 20 days</th><th>Average over many semesters</th></tr>${row(75, 3)}${row(50, 3)}${row(25, 3)}</table>
+            <p class="note">Class average profit: ${money(mean(grp.high_margin.map(s => s.profit)))}</p></div>
+          <div style="flex:1;min-width:320px"><h3 style="color:${COLOR.low_margin}">$9 cost</h3>
+            <table><tr><th>Strategy</th><th>Our 20 days</th><th>Average over many semesters</th></tr>${row(25, 9)}${row(50, 9)}${row(75, 9)}</table>
+            <p class="note">Class average profit: ${money(mean(grp.low_margin.map(s => s.profit)))}</p></div>
+        </div>
+        <p class="big">With a $9 cost, ordering 50 happened to beat 25 on <i>our</i> busy days, but on average it loses money. Judge the decision, not one outcome.</p>`;
+    },
+    scores(S) {
+      const rows = S.slice().sort((a, b) => a.section.localeCompare(b.section) || a.id.localeCompare(b.id));
+      const csv = ['student_id,section,condition,rounds,complete,mean_order,avg_distance_from_best,realized_profit,performance_pts,total_bonus']
+        .concat(rows.map(s => [s.id, s.section, s.condition, s.n, s.complete, s.meanOrder.toFixed(1), s.dev.toFixed(1), s.profit, s.perf.toFixed(2), s.total.toFixed(2)].map(x => `"${String(x).replace(/"/g, '""')}"`).join(','))).join('\n');
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      return `<h2>Bonus scores</h2><p class="sub">${BASE} points for playing + up to ${PERF} for decisions: ${PERF} × (1 − average distance from the best order ÷ 50), floor 0. Attempt 1 only. Not for projection.</p>
+        <p><a href="${url}" download="newsvendor_bonus_scores.csv"><button>Download scores CSV</button></a> &nbsp; <span class="note">${rows.length} students · ${rows.filter(s => !s.complete).length} incomplete</span></p>
+        <div style="max-height:520px;overflow:auto"><table><tr><th>Student</th><th>Section</th><th>Condition</th><th>Rounds</th><th>Avg order</th><th>Avg distance from best</th><th>Profit</th><th>Perf pts</th><th>Total</th></tr>
+        ${rows.map(s => `<tr><td>${esc(s.id)}</td><td>${esc(s.section)}</td><td style="color:${COLOR[s.condition]}">${s.condition === 'high_margin' ? '$3' : '$9'}</td><td>${s.n}${s.complete ? '' : ' ⚠'}</td><td>${fmt(s.meanOrder, 1)}</td><td>${fmt(s.dev, 1)}</td><td>${money(s.profit)}</td><td>${s.perf.toFixed(2)}</td><td><b>${s.total.toFixed(2)}</b></td></tr>`).join('')}
+        </table></div>`;
+    }
+  };
+
+  // ---------------- demo data (simulated pull-to-center players) ----------------
+  function demo() {
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const today = new Date(); const rows = [];
+    for (let i = 0; i < 60; i++) {
+      const cond = i % 2 ? 'high_margin' : 'low_margin', c = COST[cond];
+      let target = cond === 'high_margin' ? 55 + rnd() * 15 : 38 + rnd() * 15, q = 50;
+      for (let r = 0; r <= 20; r++) {
+        const d = DEMAND[r];
+        q = Math.max(0, Math.min(100, Math.round(0.6 * target + 0.25 * (r ? DEMAND[r - 1] : 50) + 0.15 * q + (rnd() - .5) * 14)));
+        rows.push({ student_id: 'Student ' + (i + 1), section: i < 30 ? '06' : '07', condition: cond, attempt: 1, round: r, order_qty: q, demand: d, round_profit: PRICE * Math.min(q, d) - c * q, timestamp: new Date(today.getTime() + i * 1000).toISOString() });
+      }
+    }
+    load(rows.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, String(v)]))));
+  }
+
+  document.getElementById('file').onchange = e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => load(parseCSV(rd.result)); rd.readAsText(f); };
+  document.getElementById('demo').onclick = demo;
+  async function fromSheet() {
+    const st = document.getElementById('status');
+    const url = (window.NEWSVENDOR_CONFIG || (typeof NEWSVENDOR_CONFIG !== 'undefined' ? NEWSVENDOR_CONFIG : {})).GOOGLE_SCRIPT_URL;
+    if (!url) { st.textContent = 'No Sheet URL in game-config.js'; return; }
+    let key = ''; try { key = localStorage.getItem('nv_debrief_key') || ''; } catch (e) {}
+    if (!key) { key = prompt('Debrief password (the DEBRIEF_KEY in the Sheet script):') || ''; if (!key) return; }
+    st.textContent = 'Loading…';
+    try {
+      const res = await fetch(url + '?action=rounds&key=' + encodeURIComponent(key));
+      const data = await res.json();
+      if (!data.ok) { try { localStorage.removeItem('nv_debrief_key'); } catch (e) {} st.textContent = data.error === 'bad key' ? 'Wrong password, click again' : 'Error: ' + data.error; return; }
+      try { localStorage.setItem('nv_debrief_key', key); } catch (e) {}
+      load(data.rows);
+      st.textContent = data.rows.length + ' rows · updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    } catch (e) { st.textContent = 'Could not reach the Sheet (' + e.message + ')'; }
+  }
+  document.getElementById('sheet').onclick = fromSheet;
+  document.getElementById('date').onchange = render;
+  document.getElementById('section').onchange = render;
+  nav();
+})();
+</script>
+</body>
+</html>
