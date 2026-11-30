@@ -101,6 +101,7 @@
     const by = new Map();
     for (const r of ROWS) {
       if (r.attempt !== 1 || r.round < 1) continue;
+      if (/^(test|abc)/i.test(r.id)) continue; // instructor test runs
       if (date && r.date !== date) continue;
       if (sec && r.section !== sec) continue;
       const k = r.id.toLowerCase();
