@@ -2,6 +2,10 @@
 // Paste this whole file into Extensions > Apps Script for the logging
 // Sheet, then deploy as a web app (see SETUP.md in this folder).
 
+// Password for reading data back out (debrief page). Change it to your own
+// string after pasting; it is never stored in the repo.
+var DEBRIEF_KEY = 'CHANGE_ME';
+
 var ROUNDS_SHEET = 'rounds';
 var STUDENTS_SHEET = 'students';
 
@@ -55,7 +59,32 @@ function doPost(e) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-function doGet(e) {
-  return ContentService.createTextOutput(JSON.stringify({ ok: true, message: 'Newsvendor logger is live.' }))
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
+}
+
+// GET ?action=rounds&key=... returns every row of the rounds tab for the
+// debrief page. Without the right key it returns nothing.
+function doGet(e) {
+  var p = (e && e.parameter) || {};
+  if (p.action === 'rounds') {
+    if (DEBRIEF_KEY === 'CHANGE_ME' || p.key !== DEBRIEF_KEY) {
+      return json_({ ok: false, error: 'bad key' });
+    }
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ROUNDS_SHEET);
+    if (!sheet) return json_({ ok: true, rows: [] });
+    var values = sheet.getDataRange().getValues();
+    var head = values.shift();
+    var rows = values.map(function (r) {
+      var o = {};
+      head.forEach(function (h, i) {
+        var v = r[i];
+        o[h] = (v instanceof Date) ? v.toISOString() : String(v);
+      });
+      return o;
+    });
+    return json_({ ok: true, rows: rows });
+  }
+  return json_({ ok: true, message: 'Newsvendor logger is live.' });
 }
