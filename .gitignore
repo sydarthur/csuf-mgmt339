@@ -76,3 +76,8 @@ media/
 !exam/**/*.jpg
 *.xlsx
 *.pptx
+
+# Grade data must never be committed
+tools/grading/**/*.csv
+tools/grading/**/masked/
+**/.mgmt339-grading-key/

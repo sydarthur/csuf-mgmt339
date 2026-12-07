@@ -4,28 +4,26 @@ type: teaching
 stage: in-session
 target: MGMT 339 Operations Management, CSUF, Fall 2026
 draft: true
-updated: 2026-11-17
+updated: 2026-12-07
 ---
 ## Now
-- Module 3, inventory: costs + EOQ taught Nov 16; reorder point, safety stock, P system on Nov 18 (last inventory class)
-- EOQ walkthrough rebuilt as a 19-slide step-through matching the lecture flow and examples (not yet published to students)
-- Newsvendor "Morning Stand" game built (Sprint 1); its fixed demand sequence averages 57, which undercuts the low-margin debrief, and launch timing vs. the service-level debrief is unsettled (raised with Sid)
-- ICE 3.2 (project management, 20 pts) and ICE 3.3 (inventory costs + EOQ) built in Canvas
+- Module 3 teaching finished Dec 2 (PM, inventory, operations & resource planning); final presentations Dec 7 and Dec 9
+- Assignment 3.2 (Module 3 review, 20 pts, previews the final) and study guides + In-Class Exercise walkthroughs posted from the vault
+- Grade analysis for the final: masker built (`tools/grading/mask.py`); Sid testing on Canvas exports today
 
 ## Next
-- Nov 18: safety stock and P system slides (Valley Pharmacy example), ICE 3.4
-- Publish the EOQ walkthrough to students once Sid has reviewed it
-- Nov 30 / Dec 2: operations planning and scheduling, resource planning
-- Final exam (Dec 14) covers Module 3: PM, inventory, planning & scheduling, resource planning
+- Analyzer on masked exports: this term vs. last term, final-exam difficulty scenarios vs. the 2.1–2.8 GPA guidance
+- Design the final (Assignment 3.2 format + ~5 easy conceptual MC; Section 1 Monday, Section 2 Wednesday versions)
+- Confirm both sections' final exam dates and times
 
 ## Blocked on
 - Digital pick-and-resolve game interface needs a backend decision (Firebase vs Supabase free tier)
 - 339 Agent needs a check with CSUF IT / academic tech on AI tool policy
 
 ## Ideas / loose threads
-- Crashing walkthrough could add a "is the next week worth buying?" ledger view (cost vs. worth per week) to match how it's now taught and tested
-- Delete unused tools/spc/src/ProcessChartsGuide.tsx (v1)
-- CLAUDE.md layout is out of date (lists a nonexistent research/ folder; 339_agent/, strategy/, grading/ undocumented)
+- Final exam question ideas: Costco Executive early hours as a demand lever; a Formula 1 project-management problem
+- Crashing walkthrough could add a "is the next week worth buying?" ledger view
+- CLAUDE.md layout is out of date (339_agent/, strategy/, tools/grading/, tools/newsvendor/ undocumented)
 
 ## Connects to
 - Ops-strategy game (Python simulator plus React role cards)
